@@ -1,0 +1,49 @@
+# sha256 checksums of the source archives of thirdparty toolchain packages, as
+# '<sha256>  <package>/<file>' (sha256sum format). Archives are fetched from
+# ${IMPALA_THIRDPARTY_SOURCE_URL}/<package>/<file> and builds fail if an archive has no
+# entry here or does not match it. See thirdparty/README.md for how to add a source.
+01dd3f70e85d9b5b933ec92c0db8a4ef504a5105f78d2d8622e84279fb45c25d  arrow/arrow-15.0.0.tar.gz
+c5be7f66eadd55d603b683fffa936e9056e908739922854f97a9db61b8a206cd  avro/avro-release-1.12.2.tar.gz
+25fe5a577db20af573b01d620a174ed365ed2a9d68337784e65e5eba673ee69c  avro/avro-src-1.7.4.tar.gz
+4a9562202eabad94762fdaa45181060acd4dc0ae8577a13a7ebe00fa0e3a6733  binutils/binutils-with-gold-2.46.1.tar.gz
+c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce  boost/boost-1.92.0.tar.gz
+ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  bzip2/bzip2-1.0.8.tar.gz
+ab315d5beb18a65ace57f6ea91f9ea298ec163fee89f84a44e81732af4d07348  cctz/cctz-2.2.tar.gz
+c0a3b3f2912b2166f522d5010ffb6029d8454ee635f5ad7a3247e0be7f9a15c9  cmake/cmake-3.31.11.tar.gz
+cd7b8f8797e6794f3bd78a5b1b410af452c9f5203481bbfc440118ec35b74cb6  crcutil/crcutil-2903870057d2f1f109b245650be29e856dc8b646.tar.gz
+a7d8c10c954a971b7e2996b498cb7600e5002637412f4198dcd600b415e1eb5c  CRoaring/CRoaring-5.2.2.tar.gz
+e8e74cdeefe5fb78b3ae6e90cd542babf788fa9480029cfcee6fd9ced42b7910  curl/curl-8.17.0.tar.gz
+5ca5491e4260cacae30f1a5786d109230db3f3a6e5a0eb45d0d0608293d247e3  flatbuffers/flatbuffers-1.9.0.tar.gz
+d6c1a7d2da0f2a3bc52c7d02fdd4a531ead78fd694dd31cae1ca532cf5e2b7e3  gcc/gcc-15.3.0.tar.gz
+498449a994efeba527885c10405993427995d3f86b8768d8cdf8d9dd7c6b73e8  gcc/gmp-6.1.0.tar.bz2
+eae9326beb4158c386e39a356818031bd28f3124cf915f8c5b1dc4c7a36b4d7c  gcc/gmp-6.2.1.tar.bz2
+fcf78dd9656c10eb8cf9fbd5f59a0b6b01386205fe1934b3b287a0a1898145c0  gcc/isl-0.24.tar.bz2
+17503d2c395dfcf106b622dc142683c1199431d095367c6aacba6eec30340459  gcc/mpc-1.2.1.tar.gz
+feced2d430dd5a97805fa289fed3fc8ff2b094c02d05287fd6133e7f1f0ec926  gcc/mpfr-4.1.0.tar.bz2
+87296a3a9727356b56712c793704082d5df0ff36a34ca9ec9734fc9a8bdfdaab  gdb/gdb-12.1.tar.gz
+466c36c6508a451734e4f4d76825cf9cd9b8716d2b70ef36479ae40f08271f88  gflags/gflags-2.2.0.tar.gz
+8a83bf982f37bb70825df71a9709fa90ea9f4447fb3c099e1d720a439d88bad6  glog/glog-0.6.0.tar.gz
+8ad598c73ad796e0d8280b082cebd82a630d73e73cd3c70057938a6501bba5d7  googletest/googletest-1.14.0.tar.gz
+83e3bfdd28b8bcf53222c3798d4d395d52dadbbae59e8730c4a6d31a9c3732d8  gperftools/gperftools-2.10.tar.gz
+6da5348334de7ebe6e85bae559d3e42fab56f9c155648912b6212e191c713323  hadoop-client/release-3.3.6.tar.gz
+079a273f070dd11213e301712319a65881e51ab81535cc436d5313191df852a2  jwt-cpp/jwt-cpp-0.5.0.tar.gz
+f870334c7fa961e7f31087c7d76abf849f596e3048f8ed2a0aaa983cd73d449e  libev/libev-4.20.tar.gz
+a18a6a24307443a8ace7a8acc2ce79fbbe6826cd0edf98d6326d0225d6a5d6e6  libunwind/libunwind-1.7.2.tar.gz
+922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888  llvm/llvm-project-22.1.8.src.tar.xz
+030644df4611007ff7dc962d981f390361e6c97a34e5cbc393ddfbe019ffe2c1  lz4/lz4-1.9.3.tar.gz
+0580221bfdad7148ceeafd0ad3c1c7b3ca9e66b45950405230cc3f81a205c816  mold/mold-2.42.1.tar.gz
+19a97f5fb459c8f7700566b195371f39acbf226f97e10181b734559f8c61081c  openldap/openldap-2.5.20.tgz
+4b6eeb852f075133c21b95948017f13a3e21740e55b921d27e42970a47314297  opentelemetry-cpp/opentelemetry-cpp-1.20.0.tar.gz
+ba93290994917c11099254206967099c49447d61c920c45beefffc6f018d4592  orc/orc-1.7.9.tar.gz
+fe97f052082de782d18da51b45049cbff81cd09f9a8a1621c13596c4f4c826f4  protobuf/protobuf-3.21.9.tar.gz
+8d3ed8ec5c88c1c95f5e558612a725450d2452813ddad5e58fdb1a53b1209b78  python/python-3.11.14.tar.xz
+8e00c38829d6785a2dfb951bb87c6974fa07dfe488aa5b25deec4b8bc0f6a3ab  rapidjson/rapidjson-1.1.0.zip
+7a9a4824958586980926a300b4717202485c4b4115ac031822e29aa4ef207e48  re2/re2-2023-03-01.tar.gz
+fd2ce975f29809a975a8da8843cfb3a7265af3f71be548f199d23cf65e101764  simdutf/simdutf-9.0.0.tar.gz
+16b677f07832a612b0836178db7f374e414f94657c138e6993cbfc5dcc58651f  snappy/snappy-1.1.8.tar.gz
+c4ad38b6cb4a3498310d405a91fef37b9a8e79a50cd0968148ee2524d2fa60c2  thrift/thrift-0.11.0.tar.gz
+e0fa5839a4c5c1d631b0931cf2c554ebbfa4e2fee3a9fb3ffd4f82ce4396c6e4  thrift/thrift-0.24.0.tar.gz
+1956c1fb47eb9f814bc14b7aadc08a1007abb6bc4296015236958c287dc8afc9  tpc-ds/tpc-ds-2.1.0.zip
+74913aefe1996ba39288c37761a50a9e5480c5f96852ea0c0aba96a6e4d58308  tpc-h/tpc-h-2.17.0.zip
+9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23  zlib/zlib-1.3.1.tar.gz
+2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8  zstd/zstd-1.6.0.tar.gz

@@ -247,6 +247,25 @@ fi
 : ${IMPALA_TOOLCHAIN_HOST:=native-toolchain.s3.amazonaws.com}
 export IMPALA_TOOLCHAIN_HOST
 
+# How native toolchain packages (gcc, llvm, boost, thrift, ...) are obtained:
+#  - prebuilt: download packages prebuilt by the native-toolchain project, identified
+#    by IMPALA_TOOLCHAIN_BUILD_ID_*.
+#  - inline: fetch packages from the binary cache at IMPALA_TOOLCHAIN_CACHE_URL, or
+#    build them from the recipes in thirdparty/. See thirdparty/README.md.
+: ${IMPALA_TOOLCHAIN_SOURCE:=prebuilt}
+export IMPALA_TOOLCHAIN_SOURCE
+# Inline mode: base URL of the binary cache of built packages (HTTP(S) or file://).
+# The default is the public HTTPS URL of s3://native-toolchain/thirdparty-cache.
+# Setting it to empty disables the remote cache.
+: ${IMPALA_TOOLCHAIN_CACHE_URL:=https://${IMPALA_TOOLCHAIN_HOST}/thirdparty-cache}
+export IMPALA_TOOLCHAIN_CACHE_URL
+# Inline mode: base URL of the mirror of package source archives.
+: ${IMPALA_THIRDPARTY_SOURCE_URL:=https://${IMPALA_TOOLCHAIN_HOST}/source}
+export IMPALA_THIRDPARTY_SOURCE_URL
+# Inline mode: if false, fail instead of building packages missing from the caches.
+: ${IMPALA_TOOLCHAIN_ALLOW_BUILD:=true}
+export IMPALA_TOOLCHAIN_ALLOW_BUILD
+
 export CDP_BUILD_NUMBER=81722820
 export CDP_MAVEN_REPOSITORY=\
 "https://${IMPALA_TOOLCHAIN_HOST}/build/cdp_components/${CDP_BUILD_NUMBER}/maven"
@@ -382,6 +401,11 @@ fi
 # about the compiler to allow using different compiler versions.
 IMPALA_TOOLCHAIN_PACKAGES_HOME=\
 ${IMPALA_TOOLCHAIN}/toolchain-packages-gcc${IMPALA_GCC_VERSION}
+if [[ "$IMPALA_TOOLCHAIN_SOURCE" == "inline" ]]; then
+  # Keep inline packages separate from prebuilt ones, so that switching between the
+  # two modes does not require reinstalling every package.
+  IMPALA_TOOLCHAIN_PACKAGES_HOME=${IMPALA_TOOLCHAIN_PACKAGES_HOME}-inline
+fi
 if ! [ -z ${NATIVE_TOOLCHAIN_HOME-} ]; then
   IMPALA_TOOLCHAIN_PACKAGES_HOME=$(realpath ${NATIVE_TOOLCHAIN_HOME})/build
   export SKIP_TOOLCHAIN_BOOTSTRAP=true

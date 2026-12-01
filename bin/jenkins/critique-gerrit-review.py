@@ -73,6 +73,9 @@ EXCLUDE_FILE_PATTERNS = [
     re.compile(r".*/codegen/gen_ir_descriptions.py"),  # Many long strings.
     re.compile(r".*shell/ext-py/.*"),  # Third-party code.
     re.compile(r".*be/src/thirdparty/.*"),  # Third-party code.
+    # Toolchain package recipes and patches imported from native-toolchain.
+    re.compile(r".*thirdparty/(source|docker)/.*"),
+    re.compile(r".*thirdparty/functions\.sh"),
     re.compile(r".*java/hive-geospatial-functions/.*"),  # Code copied from Hive.
     re.compile(r".*/.*\.xml\.py"),  # Long lines in config template files.
     re.compile(r".*\.devcontainer-build/build-devcontainer.sh"),  # Long lines.

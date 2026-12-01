@@ -439,6 +439,9 @@ bootstrap_dependencies() {
       else
         pushd "${NATIVE_TOOLCHAIN_HOME}"
       fi
+      echo "WARNING: NATIVE_TOOLCHAIN_HOME is deprecated. Set" \
+          "IMPALA_TOOLCHAIN_SOURCE=inline to build the toolchain from thirdparty/" \
+          "instead (see thirdparty/README.md)."
       echo "Begin building toolchain, may need several hours, please be patient...."
       ./buildall.sh
       popd

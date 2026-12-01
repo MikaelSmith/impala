@@ -1,0 +1,10 @@
+# Pinned commits of the git sources of thirdparty toolchain packages, as
+# '<commit>  <package>/<checkout directory name>'. See fetch_git_source() in
+# functions.sh: builds fail if a git source has no entry here.
+2c736308b5a4c7a8371fa3a3e434f551eddd17c9  breakpad/breakpad-2c736308b5a4c7a8371fa3a3e434f551eddd17c9
+ed31caa60f20a4f6569883b2d752ef7522de51e0  breakpad/lss
+2065f4ded0558c6f89fee67c8e5228feb4eb960e  abseil-cpp/abseil-cpp-20260817.0
+7aa510344e06fecd6fe09195ac22e9a424ceb660  cloudflarezlib/cloudflarezlib-7aa510344e
+faa920b8364ca43fd9d419253dab85c46533dc98  kudu/kudu-faa920b83
+3441b633c2fe2c494e958780ba0f4227b1327634  ninja/ninja-1.13.2
+98db8b11136e9963dcb2ecccd50339807ac65f55  tcmalloc/tcmalloc-98db8b1113

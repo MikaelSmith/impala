@@ -69,7 +69,9 @@ sudo -u distccd -H bash <<"EOF"
   export IMPALA_HOME=$(pwd)
  . bin/impala-config.sh
  ./infra/python/deps/download_requirements
- DOWNLOAD_CDH_COMPONENTS=false ./bin/bootstrap_toolchain.py
+ # distcc servers only need the toolchain compilers; never build them from source here.
+ DOWNLOAD_CDH_COMPONENTS=false IMPALA_TOOLCHAIN_ALLOW_BUILD=false \
+     ./bin/bootstrap_toolchain.py
 EOF
 
 # To resolve CVE-2004-2687, newer distcc versions only allow programs to be executed

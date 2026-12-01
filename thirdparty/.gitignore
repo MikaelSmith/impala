@@ -1,0 +1,18 @@
+# Builds normally happen outside the source tree, in $IMPALA_TOOLCHAIN (see README.md).
+# These cover running a recipe in place, as native-toolchain did.
+__pycache__/
+build/
+check/
+ccache/
+ccache-bin/
+*.tar.bz2
+*.tar.gz
+*.tar.xz
+*.zip
+*.tgz
+
+# Downloaded and extracted sources: ignore all directories in a recipe directory except
+# patches and in-repo sources.
+source/*/*/
+!source/*/*-patches/
+!source/calloncehack/calloncehack/

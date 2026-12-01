@@ -581,6 +581,57 @@ def get_kudu_downloads():
   return [ToolchainKudu()]
 
 
+def use_inline_toolchain():
+  """Whether native toolchain packages are fetched from the thirdparty binary cache or
+  built from source (IMPALA_TOOLCHAIN_SOURCE=inline), rather than downloaded as
+  prebuilt native-toolchain packages (IMPALA_TOOLCHAIN_SOURCE=prebuilt)."""
+  source = os.environ.get("IMPALA_TOOLCHAIN_SOURCE", "prebuilt")
+  if source not in ("prebuilt", "inline"):
+    raise Exception("Invalid IMPALA_TOOLCHAIN_SOURCE={0}: must be 'prebuilt' or "
+        "'inline'".format(source))
+  return source == "inline"
+
+
+def has_url_override(name):
+  """Whether IMPALA_<NAME>_URL overrides the download URL of a toolchain package. Such
+  packages are always downloaded, even with IMPALA_TOOLCHAIN_SOURCE=inline."""
+  return bool(os.environ.get("IMPALA_{0}_URL".format(name.upper().replace("-", "_"))))
+
+
+def add_thirdparty_to_path():
+  """Makes the inline toolchain build driver (thirdparty/tp) importable."""
+  thirdparty_dir = os.path.join(os.environ["IMPALA_HOME"], "thirdparty")
+  if thirdparty_dir not in sys.path:
+    sys.path.insert(0, thirdparty_dir)
+
+
+def ensure_inline_toolchain_packages(names):
+  """Fetches the native toolchain packages 'names' (at every version configured in the
+  environment) from the thirdparty binary cache, or builds them from source. See
+  thirdparty/README.md."""
+  add_thirdparty_to_path()
+  from tp import builder
+  prebuilt = [n for n in names if has_url_override(n)]
+  inline = [n for n in names if n not in prebuilt]
+  if prebuilt:
+    logging.info("Downloading toolchain packages with URL overrides: %s",
+                 " ".join(prebuilt))
+    packages = [ToolchainPackage(n) for n in prebuilt]
+    execute_many(lambda p: p.download(), [p for p in packages if p.needs_download()])
+  builder.ensure_packages(inline)
+
+
+def ensure_toolchain_package(name):
+  """Makes sure toolchain package 'name' is installed at its configured version and
+  returns its directory."""
+  if use_inline_toolchain() and not has_url_override(name):
+    ensure_inline_toolchain_packages([name])
+  package = ToolchainPackage(name)
+  if not use_inline_toolchain() and package.needs_download():
+    package.download()
+  return package.pkg_directory()
+
+
 def main():
   """
   Validates that bin/impala-config.sh has been sourced by verifying that $IMPALA_HOME
@@ -611,17 +662,28 @@ def main():
   create_directory_from_env_var("IMPALA_TOOLCHAIN_PACKAGES_HOME")
 
   downloads = []
-  if os.getenv("SKIP_TOOLCHAIN_BOOTSTRAP", "false") != "true":
-    downloads += get_toolchain_downloads()
+  # Native toolchain packages built inline (IMPALA_TOOLCHAIN_SOURCE=inline).
+  inline_packages = []
+  bootstrap_native = os.getenv("SKIP_TOOLCHAIN_BOOTSTRAP", "false") != "true"
+  if bootstrap_native:
+    if use_inline_toolchain():
+      add_thirdparty_to_path()
+      from tp import manifest
+      inline_packages += manifest.DEFAULT_PACKAGES
+    else:
+      downloads += get_toolchain_downloads()
   if os.getenv("DOWNLOAD_CDH_COMPONENTS", "false") == "true":
     create_directory_from_env_var("CDP_COMPONENTS_HOME")
   if os.getenv("DOWNLOAD_APACHE_COMPONENTS", "false") == "true":
     create_directory_from_env_var("APACHE_COMPONENTS_HOME")
   if (os.getenv("DOWNLOAD_CDH_COMPONENTS", "false") == "true"
       or os.getenv("DOWNLOAD_APACHE_COMPONENTS", "false") == "true"):
-    if os.getenv("SKIP_TOOLCHAIN_BOOTSTRAP", "false") != "true":
-      # Kudu is currently sourced from native-toolchain
-      downloads += get_kudu_downloads()
+    if bootstrap_native:
+      # Kudu is part of the native toolchain.
+      if use_inline_toolchain():
+        inline_packages.append("kudu")
+      else:
+        downloads += get_kudu_downloads()
     downloads += get_hadoop_downloads()
 
   components_needing_download = [d for d in downloads if d.needs_download()]
@@ -630,6 +692,9 @@ def main():
     component.download()
 
   execute_many(download, components_needing_download)
+
+  if inline_packages:
+    ensure_inline_toolchain_packages(inline_packages)
 
 
 if __name__ == "__main__": main()

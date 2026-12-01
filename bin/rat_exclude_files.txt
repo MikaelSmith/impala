@@ -36,6 +36,12 @@ be/src/thirdparty/llvm/*
 be/src/thirdparty/murmurhash/*
 be/src/thirdparty/mpfit/*
 be/src/thirdparty/fast_double_parser/*
+# Patches of third-party sources and builder images of the inline toolchain build.
+thirdparty/source/*/*-patches/*
+thirdparty/docker/*.df
+thirdparty/docker/redhat/*.repo
+thirdparty/sources.git
+thirdparty/sources.sha256
 be/src/kudu/gutil
 www/bootstrap/css/bootstrap*
 www/bootstrap/js/bootstrap*

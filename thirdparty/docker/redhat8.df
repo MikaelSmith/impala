@@ -1,0 +1,56 @@
+FROM rockylinux/rockylinux:8.10
+
+RUN dnf -y install dnf-plugins-core
+RUN dnf config-manager --set-enabled powertools && dnf -y install epel-release
+RUN dnf -y install autoconf \
+  automake \
+  annobin \
+  bison \
+  byacc \
+  bzip2 \
+  ccache\
+  curl \
+  cyrus-sasl \
+  cyrus-sasl-gssapi \
+  cyrus-sasl-devel \
+  cyrus-sasl-plain \
+  diffutils \
+  flex \
+  gcc \
+  gcc-c++ \
+  git \
+  glibc-devel \
+  java-17-openjdk-devel \
+  krb5-devel \
+  libevent-devel \
+  libdb-devel \
+  libffi-devel \
+  libtool \
+  lzo-devel \
+  make \
+  mawk \
+  ncurses-devel \
+  chrony \
+  openssl-devel \
+  pigz \
+  postgresql \
+  postgresql-server \
+  python2-devel \
+  python38-devel \
+  readline-devel \
+  redhat-lsb \
+  rsync \
+  texinfo \
+  unzip \
+  vim-common \
+  wget \
+  which \
+  xz \
+  zlib-devel
+
+COPY ./all/postinstall.sh /usr/local/bin
+RUN postinstall.sh
+
+COPY ./all/assert-dependencies-present.py /usr/local/bin
+# Asserts that the packages listed above were correctly installed
+RUN python3 /usr/local/bin/assert-dependencies-present.py
