@@ -309,17 +309,15 @@ if [[ "$REDHAT10" == true ]] ; then
 fi
 redhat sudo yum install -y ccache
 
-# Extra packages needed to build the native toolchain from source with
-# IMPALA_TOOLCHAIN_SOURCE=inline (see thirdparty/README.md). These match the
-# builder images in thirdparty/docker/. Opt in with INSTALL_TOOLCHAIN_BUILD_DEPS=true.
-if [[ "${INSTALL_TOOLCHAIN_BUILD_DEPS:-false}" == true ]]; then
-  ubuntu apt-get --yes install autoconf bison build-essential flex groff-base \
-          libfl-dev libncurses5-dev libreadline-dev libtool-bin libz-dev pigz \
-          pkg-config rsync texinfo unzip
-  redhat sudo yum install -y autoconf automake bison byacc bzip2 diffutils flex \
-          glibc-devel libtool ncurses-devel patch 'perl(FindBin)' pigz readline-devel \
-          rsync texinfo unzip
-fi
+# Packages needed to build native toolchain packages from source when they are missing
+# from the binary cache (see thirdparty/README.md). These match the builder images in
+# thirdparty/docker/.
+ubuntu apt-get --yes install autoconf bison build-essential flex groff-base \
+        libfl-dev libncurses5-dev libreadline-dev libtool-bin libz-dev pigz \
+        pkg-config rsync texinfo unzip
+redhat sudo yum install -y autoconf automake bison byacc bzip2 diffutils flex \
+        glibc-devel libtool ncurses-devel patch 'perl(FindBin)' pigz readline-devel \
+        rsync texinfo unzip
 
 # Clean up yum caches
 redhat sudo yum clean all

@@ -21,8 +21,8 @@
 # platform, either
 #  - in a toolchain builder image (TOOLCHAIN_DOCKER_IMAGE, see thirdparty/docker/), which
 #    is preferred because the result doesn't depend on what is installed on the host, or
-#  - directly on hosts set up with INSTALL_TOOLCHAIN_BUILD_DEPS=true
-#    bin/bootstrap_system.sh, at a fixed IMPALA_TOOLCHAIN path.
+#  - directly on hosts set up with bin/bootstrap_system.sh, at a fixed IMPALA_TOOLCHAIN
+#    path.
 # The packages are built without access to the upload credentials. Afterwards, exactly
 # the artifacts of this build are uploaded from the host with thirdparty/upload-cache.py.
 # See thirdparty/README.md.
@@ -68,7 +68,6 @@ if [[ -n "$(git status --porcelain -- thirdparty bin/impala-config.sh)" ]]; then
   exit 1
 fi
 
-export IMPALA_TOOLCHAIN_SOURCE=inline
 . bin/impala-config.sh
 : ${IMPALA_TOOLCHAIN_CACHE_URL:?IMPALA_TOOLCHAIN_CACHE_URL must not be empty}
 # Builds never upload; see the upload below.

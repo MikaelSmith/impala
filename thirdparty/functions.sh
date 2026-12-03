@@ -155,14 +155,10 @@ function prepare_build_dir() {
   mkdir -p $SOURCE_DIR/check
 }
 
-# Wraps the passed in command to either output it to a log file or tee the
-# output to stdout and write it to a logfile.
+# Runs the passed in command. Recipe output goes to stdout and stderr, which the driver
+# (thirdparty/tp/builder.py) captures in the package's build log, $BUILD_LOG.
 function wrap() {
-  if [[ $DEBUG -eq 0 ]]; then
-    "$@" >> $BUILD_LOG 2>&1
-  else
-    "$@" 2>&1 | tee -a $BUILD_LOG
-  fi
+  "$@"
 }
 
 function prepare() {
@@ -292,7 +288,6 @@ function setup_extracted_package_build() {
   local DIR_NAME=$3
 
   LOCAL_INSTALL=$BUILD_DIR/${PKG_NAME}-${PKG_VERSION}${PATCH_VERSION}
-  BUILD_LOG=$SOURCE_DIR/check/${PKG_NAME}-${PKG_VERSION}${PATCH_VERSION}.log
 
   # The specified directory is relative to the package source directory
   cd $SOURCE_DIR/source/$PKG_NAME
@@ -370,11 +365,11 @@ function apply_patches() {
       echo "Applying patch ${PATCH_NUM}...${p}"
       set +e
       # Check if patch can be applied at -p2 first, then p1
-      patch --verbose -p2 < $p >> $BUILD_LOG 2>&1
+      patch --verbose -p2 < $p
       RET_VAL=$?
       set -e
       if [[ $RET_VAL -ne 0 ]]; then
-        patch --verbose -p1 < $p >> $BUILD_LOG 2>&1
+        patch --verbose -p1 < $p
       fi
       PATCH_NUM=$(($PATCH_NUM + 1))
       if [[ $PATCH_NUM -gt $PATCH_LEVEL ]]; then

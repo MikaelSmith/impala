@@ -68,7 +68,7 @@ def parse_args(argv):
   p.add_argument("--allow-unpinned-sources", action="store_true",
                  help="Only warn about sources missing from sources.sha256/.git.")
   p.add_argument("--debug", action="store_true",
-                 help="Run recipes with DEBUG=1 (set -x, logs to stdout).")
+                 help="Run recipes with DEBUG=1 (set -x, traced in the build log).")
   return p.parse_args(argv)
 
 

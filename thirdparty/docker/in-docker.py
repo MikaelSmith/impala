@@ -93,9 +93,8 @@ def container_env(host_env):
   env.update({
     "IMPALA_HOME": CONTAINER_IMPALA_HOME,
     "IMPALA_TOOLCHAIN": CONTAINER_TOOLCHAIN,
-    "IMPALA_TOOLCHAIN_PACKAGES_HOME": "{0}/toolchain-packages-gcc{1}-inline".format(
+    "IMPALA_TOOLCHAIN_PACKAGES_HOME": "{0}/toolchain-packages-gcc{1}".format(
         CONTAINER_TOOLCHAIN, host_env["IMPALA_GCC_VERSION"]),
-    "IMPALA_TOOLCHAIN_SOURCE": "inline",
     "IMPALA_TOOLCHAIN_CACHE_UPLOAD": "false",
     "IMPALA_THIRDPARTY_SOURCE_CACHE": CONTAINER_SOURCE_CACHE,
     "CCACHE_DIR": CONTAINER_CCACHE,

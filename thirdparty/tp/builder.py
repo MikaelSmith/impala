@@ -17,11 +17,11 @@
 
 """Fetches toolchain packages from the binary caches or builds them from source.
 
-Packages are installed into IMPALA_TOOLCHAIN_PACKAGES_HOME/<name>-<version>, the same
-layout as prebuilt packages, with a toolchain_package_version.txt marker containing
-'inline-<key>'. Recipes build directly into that directory (BUILD_DIR), because
-dependencies are found as $BUILD_DIR/<dep>-<version> and the gcc runtime libraries are
-symlinked with relative links into ../../gcc-<version>/lib64.
+Packages are installed into IMPALA_TOOLCHAIN_PACKAGES_HOME/<name>-<version>, with a
+toolchain_package_version.txt marker containing 'inline-<key>'. Recipes build directly
+into that directory (BUILD_DIR), because dependencies are found as
+$BUILD_DIR/<dep>-<version> and the gcc runtime libraries are symlinked with relative
+links into ../../gcc-<version>/lib64.
 """
 
 import fcntl
@@ -264,32 +264,29 @@ class Builder(object):
     script = os.path.join(scratch, "source", node.name, node.recipe.script(node.version))
     cmd = ["bash", "-c", 'source "$SOURCE_DIR/env.sh" && exec bash "$0" "$@"', script] \
         + node.recipe.args
+    env = self.recipe_env(node, scratch)
+    # Recipes may read their own output back from the log (see thrift/build.sh).
+    env["BUILD_LOG"] = log_path
     with open(log_path, "w") as log:
-      rc = subprocess.call(cmd, env=self.recipe_env(node, scratch), cwd=scratch,
-                           stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-    recipe_logs = [os.path.join(scratch, "check", f)
-                   for f in sorted(os.listdir(os.path.join(scratch, "check")))
-                   if f.endswith(".log")]
-    for f in recipe_logs:
-      shutil.copy(f, os.path.join(log_dir, node.dirname + ".recipe.log"))
+      rc = subprocess.call(cmd, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
+                           stdout=log, stderr=subprocess.STDOUT)
     if rc != 0 or not os.path.isdir(dest):
-      self._report_failure(node, rc, log_path, recipe_logs)
+      self._report_failure(node, rc, log_path)
       if os.path.lexists(dest):
         shutil.rmtree(dest)
-      raise BuildError("Failed to build {0}; see {1}".format(node.dirname, log_dir))
+      raise BuildError("Failed to build {0}; see {1}".format(node.dirname, log_path))
     self.write_metadata(node, time.time() - start)
     if not self.config.keep_scratch:
       shutil.rmtree(scratch, ignore_errors=True)
     LOG.info("Built %s in %d s", node.dirname, time.time() - start)
     self.built.append(node)
 
-  def _report_failure(self, node, rc, log_path, recipe_logs):
-    LOG.error("Build of %s failed (exit code %s). Last lines of the logs:",
+  def _report_failure(self, node, rc, log_path):
+    LOG.error("Build of %s failed (exit code %s). Last lines of the log:",
               node.dirname, rc)
-    for f in [log_path] + recipe_logs:
-      with open(f, errors="replace") as fh:
-        lines = fh.readlines()[-40:]
-      sys.stderr.write("==> {0} <==\n{1}\n".format(f, "".join(lines)))
+    with open(log_path, errors="replace") as fh:
+      lines = fh.readlines()[-40:]
+    sys.stderr.write("==> {0} <==\n{1}\n".format(log_path, "".join(lines)))
 
   def write_metadata(self, node, duration):
     dest = self.pkg_dir(node)

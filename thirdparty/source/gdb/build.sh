@@ -40,14 +40,14 @@ if needs_build_package ; then
   tar -xjf "gmp-${GMP_VERSION}.tar.bz2"
   pushd "gmp-${GMP_VERSION}"
   GMP_INSTALL=$(pwd)/install
-  ./configure --prefix=${GMP_INSTALL} > $BUILD_LOG 2>&1
+  wrap ./configure --prefix=${GMP_INSTALL}
   wrap make VERBOSE=1 -j${BUILD_THREADS:-4} install
   popd
 
   # Use the OS python3 and no xxhash, so that the result does not depend on other
   # python or xxhash development packages installed on the build host.
-  ./configure --prefix=$LOCAL_INSTALL --with-libgmp-prefix=${GMP_INSTALL} \
-      --with-python=python3 --without-xxhash > $BUILD_LOG 2>&1
+  wrap ./configure --prefix=$LOCAL_INSTALL --with-libgmp-prefix=${GMP_INSTALL} \
+      --with-python=python3 --without-xxhash
 
   # Some build machines might not have makeinfo
   sed -i 's/MAKEINFO = .*missing makeinfo$/MAKEINFO = \/bin\/true/' Makefile

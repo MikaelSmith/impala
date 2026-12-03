@@ -230,15 +230,22 @@ if (NOT ${DISTRO_BASE_IMAGE} STREQUAL "UNSUPPORTED")
     ADD_DEPENDENCIES(quickstart_docker_images quickstart_hms_image)
     set(exported_image_names "${exported_image_names} ${QUICKSTART_HMS_IMAGE}")
 
-    # Client quickstart image, which only requires some scripts.
+    # Client quickstart image, which requires some scripts and the TPC-DS data generator
+    # from the native toolchain.
     set(QUICKSTART_CLIENT_IMAGE impala_quickstart_client)
     set(quickstart_client_build_dir ${CMAKE_SOURCE_DIR}/docker/quickstart_client)
+    add_custom_target(quickstart_client_build_setup
+      COMMAND rm -f ${quickstart_client_build_dir}/tpc-ds
+      COMMAND ${CMAKE_COMMAND} -E create_symlink
+          $ENV{IMPALA_TOOLCHAIN_PACKAGES_HOME}/tpc-ds-$ENV{IMPALA_TPC_DS_VERSION}
+          ${quickstart_client_build_dir}/tpc-ds
+    )
     add_custom_target(quickstart_client_image
       # Supply the appropriate base image as an argument for the Dockerfile.
       # Use tar with -h flag to assemble a tarball including all the symlinked files and
       # directories in the build context.
       COMMAND tar cvh . -C ${quickstart_client_build_dir} . | ${DOCKER_BUILD} ${COMMON_DOCKER_BUILD_ARGS} --build-arg BASE_IMAGE=${QUICKSTART_BASE_IMAGE} --build-arg PIP=${PIP} -t ${QUICKSTART_CLIENT_IMAGE} -
-      DEPENDS ${quickstart_client_build_dir}/Dockerfile ${quickstart_client_build_dir}/data-load-entrypoint.sh
+      DEPENDS ${quickstart_client_build_dir}/Dockerfile ${quickstart_client_build_dir}/data-load-entrypoint.sh quickstart_client_build_setup
       COMMENT "Building quickstart client docker image."
       VERBATIM
     )

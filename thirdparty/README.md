@@ -1,37 +1,26 @@
-# Inline toolchain builds
+# Native toolchain
 
 This directory holds the recipes for Impala's native toolchain packages (gcc, binutils,
 llvm, boost, thrift, protobuf, kudu, ...), and a driver that either fetches each package
 from a binary cache or builds it from source.
 
 It replaces the separate [native-toolchain](https://github.com/cloudera/native-toolchain)
-project. The recipes under `source/` were imported from native-toolchain commit
-`fee1c934df2782f68594a9d2e2c86ebe26a654a7` (the commit `IMPALA_TOOLCHAIN_COMMIT_HASH`
-pointed to at the time), pruned to the versions Impala uses.
+project, which Impala used to download prebuilt packages from. The recipes under
+`source/` were imported from native-toolchain commit
+`fee1c934df2782f68594a9d2e2c86ebe26a654a7`, pruned to the versions Impala uses.
 
-## Modes
-
-`IMPALA_TOOLCHAIN_SOURCE` in `bin/impala-config.sh` selects how
-`bin/bootstrap_toolchain.py` (run by `buildall.sh`) obtains native toolchain packages:
-
-* `prebuilt` (default): download packages prebuilt by native-toolchain, identified by
-  `IMPALA_TOOLCHAIN_BUILD_ID_*`.
-* `inline`: install each package from the binary cache, or build it from these recipes.
-  Packages go to `$IMPALA_TOOLCHAIN/toolchain-packages-gcc<version>-inline`, so they don't
-  clash with prebuilt ones. The layout is otherwise identical, so CMake and the rest of
-  the build work unchanged.
-
-To try inline mode, add this to `bin/impala-config-local.sh`:
-
-    export IMPALA_TOOLCHAIN_SOURCE=inline
-
-Packages are then fetched from the binary cache at `IMPALA_TOOLCHAIN_CACHE_URL`, which
-defaults to `https://native-toolchain.s3.amazonaws.com/thirdparty-cache` (that is,
-`s3://native-toolchain/thirdparty-cache`). Set it to another URL to use a different
-cache, or to empty to always build locally.
+`bin/bootstrap_toolchain.py` (run by `buildall.sh`) installs the packages into
+`$IMPALA_TOOLCHAIN_PACKAGES_HOME`, that is
+`$IMPALA_TOOLCHAIN/toolchain-packages-gcc<version>`. Each package is fetched from the
+binary cache at `IMPALA_TOOLCHAIN_CACHE_URL`, which defaults to
+`https://native-toolchain.s3.amazonaws.com/thirdparty-cache` (that is,
+`s3://native-toolchain/thirdparty-cache`). Set it to another URL to use a different cache,
+or to empty to always build locally. Packages missing from the cache are built from these
+recipes; `bin/bootstrap_system.sh` installs the tools needed for that.
+`SKIP_TOOLCHAIN_BOOTSTRAP=true` skips installing the packages altogether.
 
 Building the whole toolchain from scratch takes several hours (most of it LLVM, gcc and
-Kudu). With a populated binary cache, it takes about as long as the prebuilt download.
+Kudu). With a populated binary cache, it takes minutes.
 
 ## Building packages by hand
 
@@ -46,11 +35,11 @@ Kudu). With a populated binary cache, it takes about as long as the prebuilt dow
     thirdparty/build.py --force glog     # rebuild even if installed or cached
     thirdparty/build.py --keep-scratch glog   # keep the build tree for debugging
 
-`build.py` installs into `IMPALA_TOOLCHAIN_PACKAGES_HOME`. Outside inline mode, set that
-variable explicitly so the prebuilt packages aren't overwritten.
+`build.py` installs into `IMPALA_TOOLCHAIN_PACKAGES_HOME`.
 
-Build logs go to `$IMPALA_TOOLCHAIN/thirdparty-build/logs/`. When a build fails, the last
-lines of its logs are printed.
+Each package build writes one log,
+`$IMPALA_TOOLCHAIN/thirdparty-build/logs/<name>-<version>.log`. When a build fails, the
+last lines of its log are printed.
 
 ## How it works
 
@@ -145,13 +134,12 @@ Packages should be built in the builder images in `docker/` (set
 * Packages are built at the same fixed path (`/toolchain`) on every host.
 
 Artifacts contain the absolute path of the packages directory they were built in (in
-`.pc`, `.la` and CMake files), just like prebuilt packages do. `docker/in-docker.py` runs
+`.pc`, `.la` and CMake files). `docker/in-docker.py` runs
 `build.py` in an image and can also be used by hand, e.g.
 `thirdparty/docker/in-docker.py impala-toolchain-ubuntu2404 --print-keys`.
 
 Without `TOOLCHAIN_DOCKER_IMAGE`, the packages are built directly on the host. Then build
-at a fixed `IMPALA_TOOLCHAIN` path, on hosts set up with
-`INSTALL_TOOLCHAIN_BUILD_DEPS=true bin/bootstrap_system.sh`.
+at a fixed `IMPALA_TOOLCHAIN` path, on hosts set up with `bin/bootstrap_system.sh`.
 
 For ad hoc uploads, `build.py` can also upload as it builds, with
 `IMPALA_TOOLCHAIN_CACHE_UPLOAD=true` and `IMPALA_TOOLCHAIN_CACHE_UPLOAD_URL=s3://...`
@@ -173,7 +161,6 @@ available on the host, such as the AWS CLI configuration in `$HOME`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `IMPALA_TOOLCHAIN_SOURCE` | `prebuilt` | `prebuilt` or `inline` |
 | `IMPALA_TOOLCHAIN_CACHE_URL` | `https://${IMPALA_TOOLCHAIN_HOST}/thirdparty-cache` | Remote binary cache base URL (`s3://native-toolchain/thirdparty-cache`); empty disables it |
 | `IMPALA_TOOLCHAIN_ALLOW_BUILD` | `true` | If false, a cache miss is an error |
 | `IMPALA_THIRDPARTY_SOURCE_URL` | `https://${IMPALA_TOOLCHAIN_HOST}/source` | Source mirror |

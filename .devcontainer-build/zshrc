@@ -238,7 +238,6 @@ help() {
 
 unsetopt AUTO_PUSHD
 
-unset IMPALA_TOOLCHAIN_COMMIT_HASH
 . "${IMPALA_HOME}/bin/impala-config.sh"
 . "${IMPALA_HOME}/bin/set-classpath.sh"
 cd "${IMPALA_HOME}"

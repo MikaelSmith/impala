@@ -16,12 +16,17 @@
 # specific language governing permissions and limitations
 # under the License.
 #
-# The purpose of this script is to download prebuilt binaries and jar files to satisfy
-# the third-party dependencies for Impala. The script expects bin/impala-config.sh to be
-# sourced to initialize various environment variables (including environment variables
-# specifying the versions for components). It verifies that bin/impala-config.sh
-# has been sourced by verifying that IMPALA_HOME is set. This script will fail if an
-# expected environment variable is not present.
+# The purpose of this script is to satisfy the third-party dependencies of Impala:
+#  - Native toolchain packages (gcc, llvm, boost, thrift, kudu, ...) are fetched from the
+#    binary cache, or built from the recipes in thirdparty/, by the driver in
+#    thirdparty/tp. See thirdparty/README.md.
+#  - CDP or Apache cluster components (Hadoop, Hive, HBase, Ranger, Ozone, Tez) are
+#    downloaded as prebuilt tarballs.
+# The script expects bin/impala-config.sh to be sourced to initialize various
+# environment variables (including environment variables specifying the versions for
+# components). It verifies that bin/impala-config.sh has been sourced by verifying that
+# IMPALA_HOME is set. This script will fail if an expected environment variable is not
+# present.
 #
 # To share a toolchain directory between multiple checkouts of Impala (or to use a
 # cached copy to avoid downloading a new one), it is best to override IMPALA_TOOLCHAIN
@@ -30,9 +35,10 @@
 # CDP_COMPONENTS_HOME.
 #
 # The following environment variables control the behavior of this script:
-# IMPALA_TOOLCHAIN_PACKAGES_HOME - Directory in which to place the native-toolchain
+# IMPALA_TOOLCHAIN_PACKAGES_HOME - Directory in which to place the native toolchain
 #   packages.
-# IMPALA_TOOLCHAIN_HOST - The host to use for downloading the artifacts
+# SKIP_TOOLCHAIN_BOOTSTRAP - When true, native toolchain packages are not installed.
+# IMPALA_TOOLCHAIN_HOST - The host to use for downloading the cluster components
 # CDP_COMPONENTS_HOME - Directory to store CDP Hadoop component artifacts
 # CDP_BUILD_NUMBER - CDP Hadoop components are built with consistent versions so that
 #   Hadoop, Hive, Kudu, etc are all built with versions that are compatible with each
@@ -40,16 +46,13 @@
 #   number. This determines the location in s3 to get the artifacts.
 # DOWNLOAD_CDH_COMPONENTS - When set to true, this script will also download and extract
 #   the CDP Hadoop components (i.e. Hadoop, Hive, HBase, Ranger, Ozone, etc) into
-#   CDP_COMPONENTS_HOME as appropriate.
+#   CDP_COMPONENTS_HOME as appropriate, and install the Kudu toolchain package.
 # IMPALA_<PACKAGE>_VERSION - The version expected for <PACKAGE>. This is typically
-#   configured in bin/impala-config.sh and must exist for every package. This is used
-#   to construct an appropriate URL and expected archive name.
-# IMPALA_<PACKAGE>_URL - This overrides the download URL for <PACKAGE>. The URL must
-#   end with the expected archive name for this package. This is usually used in
-#   bin/impala-config-branch.sh or bin/impala-config-local.sh when using custom
-#   versions or packages. When this is not specified, packages are downloaded from
-#   an S3 bucket named native-toolchain, and the exact URL is based on
-#   IMPALA_<PACKAGE>_VERSION as well as the OS version being built on.
+#   configured in bin/impala-config.sh and must exist for every package.
+# IMPALA_<COMPONENT>_URL - This overrides the download URL for a cluster component. The
+#   URL must end with the expected archive name for this component. This is usually used
+#   in bin/impala-config-branch.sh or bin/impala-config-local.sh when using custom
+#   versions or packages.
 #
 # The script is directly executable, and it takes no parameters:
 #     ./bootstrap_toolchain.py
@@ -57,7 +60,6 @@
 import logging
 import multiprocessing.pool
 import os
-import platform
 import random
 import shutil
 import subprocess
@@ -65,37 +67,7 @@ import sys
 import tempfile
 import time
 
-from collections import namedtuple
 from string import Template
-
-# Maps the ID + major version of the VERSION_ID from /etc/os-release to the corresponding
-# OS label for the toolchain. See https://github.com/chef/os_release for a database of
-# /etc/os-release files.
-OsMapping = namedtuple('OsMapping', ['release', 'toolchain'])
-OS_MAPPING = [
-  OsMapping("rhel8", "ec2-package-rocky-8"),
-  OsMapping("centos8", "ec2-package-rocky-8"),
-  OsMapping("rocky8", "ec2-package-rocky-8"),
-  OsMapping("almalinux8", "ec2-package-rocky-8"),
-  OsMapping("rhel9", "ec2-package-rocky-9"),
-  OsMapping("rocky9", "ec2-package-rocky-9"),
-  OsMapping("almalinux9", "ec2-package-rocky-9"),
-  OsMapping("rhel10", "ec2-package-rocky-10"),
-  OsMapping("rocky10", "ec2-package-rocky-10"),
-  OsMapping("almalinux10", "ec2-package-rocky-10"),
-  OsMapping("sles15", "ec2-package-sles-15"),
-  OsMapping("sles16", "ec2-package-sles-16"),
-  OsMapping('ubuntu20', "ec2-package-ubuntu-20-04"),
-  OsMapping('ubuntu22', "ec2-package-ubuntu-22-04"),
-  OsMapping('ubuntu24', "ec2-package-ubuntu-24-04")
-]
-
-
-def get_toolchain_compiler():
-  """Return the <name>-<version> string for the compiler package to use for the
-  toolchain."""
-  # Currently we always use GCC.
-  return "gcc-{0}".format(os.environ["IMPALA_GCC_VERSION"])
 
 
 def wget_and_unpack_package(download_path, file_name, destination, wget_no_clobber):
@@ -238,65 +210,6 @@ class EnvVersionedPackage(TemplatedDownloadUnpackTarball):
     return url_tmpl
 
 
-class ToolchainPackage(EnvVersionedPackage):
-  def __init__(self, name, explicit_version=None, platform_release=None):
-    toolchain_packages_home = os.environ.get("IMPALA_TOOLCHAIN_PACKAGES_HOME")
-    if not toolchain_packages_home:
-      logging.error("Impala environment not set up correctly, make sure "
-          "$IMPALA_TOOLCHAIN_PACKAGES_HOME is set.")
-      sys.exit(1)
-    target_comp = None
-    if ":" in name:
-      parts = name.split(':')
-      name = parts[0]
-      target_comp = parts[1]
-    compiler = get_toolchain_compiler()
-    label = get_platform_release_label(release=platform_release).toolchain
-    # Most common return values for machine are x86_64 or aarch64
-    arch = platform.machine()
-    if arch not in ['aarch64', 'x86_64']:
-      raise Exception("Unsupported architecture '{}' for pre-built native-toolchain. "
-          "Fetch and build it locally by setting NATIVE_TOOLCHAIN_HOME".format(arch))
-    toolchain_build_id = os.environ["IMPALA_TOOLCHAIN_BUILD_ID_{}".format(arch.upper())]
-    toolchain_host = os.environ["IMPALA_TOOLCHAIN_HOST"]
-    template_subs = {'compiler': compiler, 'label': label, 'arch': arch,
-                     'toolchain_build_id': toolchain_build_id,
-                     'toolchain_host': toolchain_host}
-    archive_basename_tmpl = "${name}-${version}-${compiler}-${label}-${arch}"
-    url_prefix_tmpl = "https://${toolchain_host}/build/${toolchain_build_id}/" + \
-        "${name}/${version}-${compiler}/"
-    unpack_directory_tmpl = "${name}-${version}"
-    super(ToolchainPackage, self).__init__(name, url_prefix_tmpl,
-                                           toolchain_packages_home,
-                                           explicit_version=explicit_version,
-                                           archive_basename_tmpl=archive_basename_tmpl,
-                                           unpack_directory_tmpl=unpack_directory_tmpl,
-                                           template_subs_in=template_subs,
-                                           target_comp=target_comp)
-
-  def needs_download(self):
-    # If the directory doesn't exist, we need the download
-    unpack_dir = self.pkg_directory()
-    if not os.path.isdir(unpack_dir): return True
-    version_file = os.path.join(unpack_dir, "toolchain_package_version.txt")
-    if not os.path.exists(version_file): return True
-    with open(version_file, "r") as f:
-      return f.read().strip() != self.archive_basename
-
-  def download(self):
-    # Remove the existing package directory if it exists (since this has additional
-    # conditions as part of needs_download())
-    unpack_dir = self.pkg_directory()
-    if os.path.exists(unpack_dir):
-      logging.info("Removing existing package directory {0}".format(unpack_dir))
-      shutil.rmtree(unpack_dir)
-    super(ToolchainPackage, self).download()
-    # Write the toolchain_package_version.txt file
-    version_file = os.path.join(unpack_dir, "toolchain_package_version.txt")
-    with open(version_file, "w") as f:
-      f.write(self.archive_basename)
-
-
 class CdpComponent(EnvVersionedPackage):
   def __init__(self, name, explicit_version=None, archive_basename_tmpl=None,
                unpack_directory_tmpl=None, makedir=False):
@@ -343,93 +256,6 @@ class ApacheComponent(EnvVersionedPackage):
                                        makedir=makedir, template_subs_in=template_subs)
 
 
-class ToolchainKudu(ToolchainPackage):
-  def __init__(self, platform_label=None):
-    super(ToolchainKudu, self).__init__('kudu', platform_release=platform_label)
-
-  def needs_download(self):
-    # This verifies that the unpack directory exists
-    if super(ToolchainKudu, self).needs_download():
-      return True
-    # Additional check to distinguish this from the Kudu Java package
-    # Regardless of the actual build type, the 'kudu' tarball will always contain a
-    # 'debug' and a 'release' directory.
-    if not os.path.exists(os.path.join(self.pkg_directory(), "debug")):
-      return True
-    # Both the pkg_directory and the debug directory exist
-    return False
-
-
-def try_get_platform_release_label():
-  """Gets the right package label from the OS version. Returns an OsMapping with both
-     'toolchain' and 'cdh' labels. Return None if not found.
-  """
-  try:
-    return get_platform_release_label()
-  except Exception:
-    return None
-
-
-# Cache the /etc/os-release calculation to shave a little bit of time.
-os_release_cache = None
-
-
-def get_platform_release_label(release=None):
-  """Gets the right package label from the OS version. Raise exception if not found.
-     'release' can be provided to override the underlying OS version. This uses
-     ID and VERSION_ID from /etc/os-release to identify a distribution. Specifically,
-     this returns the concatenation of the ID and the major version component
-     of VERSION_ID. i.e. ID=ubuntu VERSION_ID=16.04 => ubuntu16
-  """
-  global os_release_cache
-  if not release:
-    if os_release_cache:
-      release = os_release_cache
-    else:
-      os_id = None
-      os_major_version = None
-      with open("/etc/os-release") as f:
-        for line in f:
-          # We assume that ID and VERSION_ID are present and don't contain '=' inside
-          # the actual value. This is true for all distributions we currently support.
-          if line.startswith("ID="):
-            os_id = line.split("=")[1].strip().strip('"')
-          elif line.startswith("VERSION_ID="):
-            os_version_id = line.split("=")[1].strip().strip('"')
-            # Some distributions have a major version that doesn't change (e.g. 3.12.0
-            # and 3.12.0). The distributions that we support don't do this. This
-            # calculation would need to change for that circumstance.
-            os_major_version = os_version_id.split(".")[0]
-
-      if os_id is None or os_major_version is None:
-        raise Exception("Error parsing /etc/os-release: "
-            "os_id={0} os_major_version={1}".format(os_id, os_major_version))
-
-      release = "{0}{1}".format(os_id, os_major_version)
-      os_release_cache = release
-  for mapping in OS_MAPPING:
-    if mapping.release == release:
-      return mapping
-  raise Exception("Could not find package label for OS version: {0}.".format(release))
-
-
-def check_custom_toolchain(toolchain_packages_home, packages):
-  missing = []
-  for p in packages:
-    if not os.path.isdir(p.pkg_directory()):
-      missing.append((p, p.pkg_directory()))
-
-  if missing:
-    msg = "The following packages are not in their expected locations.\n"
-    for p, pkg_dir in missing:
-      msg += "  %s (expected directory %s to exist)\n" % (p, pkg_dir)
-    msg += "Pre-built toolchain archives not available for your platform.\n"
-    msg += "Clone and build native toolchain from source using this repository:\n"
-    msg += "    https://github.com/cloudera/native-toolchain\n"
-    logging.error(msg)
-    raise Exception("Toolchain bootstrap failed: required packages were missing")
-
-
 def execute_many(f, args):
   """
   Executes f(a) for a in args using a threadpool to execute in parallel.
@@ -448,52 +274,6 @@ def create_directory_from_env_var(env_var):
     sys.exit(1)
   if not os.path.exists(dir_name):
     os.makedirs(dir_name)
-
-
-def get_unique_toolchain_downloads(packages):
-  toolchain_packages = [ToolchainPackage(p) for p in packages]
-  unique_pkg_directories = set()
-  unique_packages = []
-  for p in toolchain_packages:
-    if p.pkg_directory() not in unique_pkg_directories:
-      unique_packages.append(p)
-      unique_pkg_directories.add(p.pkg_directory())
-  return unique_packages
-
-
-def get_toolchain_downloads():
-  toolchain_packages = []
-  # The LLVM and GCC packages are the largest packages in the toolchain (Kudu is handled
-  # separately). Sort them first so their downloads start as soon as possible.
-  llvm_package = ToolchainPackage("llvm")
-  llvm_package_asserts = ToolchainPackage(
-      "llvm", explicit_version=os.environ.get("IMPALA_LLVM_DEBUG_VERSION"))
-  gcc_package = ToolchainPackage("gcc")
-  toolchain_packages += [llvm_package, llvm_package_asserts, gcc_package]
-  toolchain_packages += [ToolchainPackage(p) for p in
-      ["abseil-cpp", "arrow", "avro", "binutils", "boost", "breakpad", "bzip2",
-       "calloncehack", "cctz", "cloudflarezlib", "cmake", "crcutil", "croaring",
-       "curl", "flatbuffers", "gdb", "gflags", "glog", "gperftools", "jwt-cpp", "libev",
-       "libunwind", "lz4", "mold", "openldap", "opentelemetry-cpp", "orc",
-       "protobuf", "python", "rapidjson", "re2", "simdutf", "snappy", "tcmalloc",
-       "tpc-h", "tpc-ds", "zlib", "zstd"]]
-  gtest_package = ToolchainPackage(
-      "googletest", explicit_version=os.environ.get("IMPALA_GTEST_VERSION"))
-  toolchain_packages += [gtest_package]
-  toolchain_packages += get_unique_toolchain_downloads(
-      ["thrift:cpp", "thrift:java", "thrift:py"])
-  if platform.machine() == 'aarch64':
-    toolchain_packages.append(ToolchainPackage("hadoop-client"))
-  # Check whether this platform is supported (or whether a valid custom toolchain
-  # has been provided).
-  if not try_get_platform_release_label() \
-     or not try_get_platform_release_label().toolchain:
-    toolchain_packages_home = os.environ.get("IMPALA_TOOLCHAIN_PACKAGES_HOME")
-    # This would throw an exception if the custom toolchain were not valid
-    check_custom_toolchain(toolchain_packages_home, toolchain_packages)
-    # Nothing to download
-    return []
-  return toolchain_packages
 
 
 def get_hadoop_downloads():
@@ -576,60 +356,36 @@ def get_hadoop_downloads():
   return cluster_components
 
 
-def get_kudu_downloads():
-  # Toolchain Kudu includes Java artifacts.
-  return [ToolchainKudu()]
-
-
-def use_inline_toolchain():
-  """Whether native toolchain packages are fetched from the thirdparty binary cache or
-  built from source (IMPALA_TOOLCHAIN_SOURCE=inline), rather than downloaded as
-  prebuilt native-toolchain packages (IMPALA_TOOLCHAIN_SOURCE=prebuilt)."""
-  source = os.environ.get("IMPALA_TOOLCHAIN_SOURCE", "prebuilt")
-  if source not in ("prebuilt", "inline"):
-    raise Exception("Invalid IMPALA_TOOLCHAIN_SOURCE={0}: must be 'prebuilt' or "
-        "'inline'".format(source))
-  return source == "inline"
-
-
-def has_url_override(name):
-  """Whether IMPALA_<NAME>_URL overrides the download URL of a toolchain package. Such
-  packages are always downloaded, even with IMPALA_TOOLCHAIN_SOURCE=inline."""
-  return bool(os.environ.get("IMPALA_{0}_URL".format(name.upper().replace("-", "_"))))
-
-
 def add_thirdparty_to_path():
-  """Makes the inline toolchain build driver (thirdparty/tp) importable."""
+  """Makes the toolchain build driver (thirdparty/tp) importable."""
   thirdparty_dir = os.path.join(os.environ["IMPALA_HOME"], "thirdparty")
   if thirdparty_dir not in sys.path:
     sys.path.insert(0, thirdparty_dir)
 
 
-def ensure_inline_toolchain_packages(names):
+def ensure_toolchain_packages(names):
   """Fetches the native toolchain packages 'names' (at every version configured in the
-  environment) from the thirdparty binary cache, or builds them from source. See
+  environment) from the binary cache, or builds them from source. See
   thirdparty/README.md."""
   add_thirdparty_to_path()
   from tp import builder
-  prebuilt = [n for n in names if has_url_override(n)]
-  inline = [n for n in names if n not in prebuilt]
-  if prebuilt:
-    logging.info("Downloading toolchain packages with URL overrides: %s",
-                 " ".join(prebuilt))
-    packages = [ToolchainPackage(n) for n in prebuilt]
-    execute_many(lambda p: p.download(), [p for p in packages if p.needs_download()])
-  builder.ensure_packages(inline)
+  builder.ensure_packages(names)
+
+
+def toolchain_package_dir(name):
+  """The directory of native toolchain package 'name' at its configured version."""
+  add_thirdparty_to_path()
+  from tp import manifest
+  version = manifest.dependency_version(manifest.RECIPES[name], os.environ)
+  return os.path.join(os.environ["IMPALA_TOOLCHAIN_PACKAGES_HOME"],
+                      "{0}-{1}".format(name, version))
 
 
 def ensure_toolchain_package(name):
-  """Makes sure toolchain package 'name' is installed at its configured version and
-  returns its directory."""
-  if use_inline_toolchain() and not has_url_override(name):
-    ensure_inline_toolchain_packages([name])
-  package = ToolchainPackage(name)
-  if not use_inline_toolchain() and package.needs_download():
-    package.download()
-  return package.pkg_directory()
+  """Makes sure native toolchain package 'name' is installed at its configured version
+  and returns its directory."""
+  ensure_toolchain_packages([name])
+  return toolchain_package_dir(name)
 
 
 def main():
@@ -638,15 +394,16 @@ def main():
   and $IMPALA_TOOLCHAIN_PACKAGES_HOME are in the environment. We assume that if these
   are set, then IMPALA_<PACKAGE>_VERSION environment variables are also set. This will
   create the directory specified by $IMPALA_TOOLCHAIN_PACKAGES_HOME if it does not
-  already exist. Then, it will compute what packages need to be downloaded. Packages are
-  only downloaded if they are not already present. There are two main categories of
-  packages. Toolchain packages are native packages built using the native toolchain.
-  These are always downloaded. Hadoop component packages are the CDP builds of Hadoop
-  components such as Hadoop, Hive, HBase, etc. Hadoop component packages are organized as
-  a consistent set of compatible version via a build number (i.e. CDP_BUILD_NUMBER).
-  Hadoop component packages are only downloaded if $DOWNLOAD_CDH_COMPONENTS is true. The
-  versions used for Hadoop components come from the CDP versions based on the
-  $CDP_BUILD_NUMBER. CDP Hadoop packages are downloaded into $CDP_COMPONENTS_HOME.
+  already exist. There are two main categories of packages:
+   - Native toolchain packages (thirdparty/tp/manifest.py) are fetched from the binary
+     cache, or built from source, unless $SKIP_TOOLCHAIN_BOOTSTRAP is true. Kudu is
+     only installed together with the cluster components.
+   - Hadoop component packages are the CDP builds of Hadoop components such as Hadoop,
+     Hive, HBase, etc. Hadoop component packages are organized as a consistent set of
+     compatible version via a build number (i.e. CDP_BUILD_NUMBER). Hadoop component
+     packages are only downloaded if $DOWNLOAD_CDH_COMPONENTS is true. The versions used
+     for Hadoop components come from the CDP versions based on the $CDP_BUILD_NUMBER.
+     CDP Hadoop packages are downloaded into $CDP_COMPONENTS_HOME.
   """
   logging.basicConfig(level=logging.INFO,
       format='%(asctime)s %(threadName)s %(levelname)s: %(message)s')
@@ -662,16 +419,12 @@ def main():
   create_directory_from_env_var("IMPALA_TOOLCHAIN_PACKAGES_HOME")
 
   downloads = []
-  # Native toolchain packages built inline (IMPALA_TOOLCHAIN_SOURCE=inline).
-  inline_packages = []
+  native_packages = []
   bootstrap_native = os.getenv("SKIP_TOOLCHAIN_BOOTSTRAP", "false") != "true"
   if bootstrap_native:
-    if use_inline_toolchain():
-      add_thirdparty_to_path()
-      from tp import manifest
-      inline_packages += manifest.DEFAULT_PACKAGES
-    else:
-      downloads += get_toolchain_downloads()
+    add_thirdparty_to_path()
+    from tp import manifest
+    native_packages += manifest.DEFAULT_PACKAGES
   if os.getenv("DOWNLOAD_CDH_COMPONENTS", "false") == "true":
     create_directory_from_env_var("CDP_COMPONENTS_HOME")
   if os.getenv("DOWNLOAD_APACHE_COMPONENTS", "false") == "true":
@@ -679,11 +432,8 @@ def main():
   if (os.getenv("DOWNLOAD_CDH_COMPONENTS", "false") == "true"
       or os.getenv("DOWNLOAD_APACHE_COMPONENTS", "false") == "true"):
     if bootstrap_native:
-      # Kudu is part of the native toolchain.
-      if use_inline_toolchain():
-        inline_packages.append("kudu")
-      else:
-        downloads += get_kudu_downloads()
+      # The minicluster runs Kudu from the native toolchain.
+      native_packages.append("kudu")
     downloads += get_hadoop_downloads()
 
   components_needing_download = [d for d in downloads if d.needs_download()]
@@ -693,8 +443,8 @@ def main():
 
   execute_many(download, components_needing_download)
 
-  if inline_packages:
-    ensure_inline_toolchain_packages(inline_packages)
+  if native_packages:
+    ensure_toolchain_packages(native_packages)
 
 
 if __name__ == "__main__": main()

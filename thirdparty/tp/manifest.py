@@ -211,8 +211,8 @@ def dependency_version(recipe, env):
   return versions[0]
 
 
-# Packages bin/bootstrap_toolchain.py installs (see get_toolchain_downloads()), except
-# kudu, which is only installed together with the cluster components.
+# The native toolchain packages bin/bootstrap_toolchain.py installs for an Impala build.
+# Kudu is not included: it is only installed together with the cluster components.
 DEFAULT_PACKAGES = [
   "llvm", "gcc", "abseil-cpp", "arrow", "avro", "binutils", "boost", "breakpad",
   "bzip2", "calloncehack", "cctz", "cloudflarezlib", "cmake", "crcutil", "croaring",

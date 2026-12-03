@@ -26,10 +26,9 @@ can do so through the environment variables and scripts listed below.
 |----------------------|---------------|-------------|
 | IMPALA_HOME          |               | Top level Impala directory |
 | IMPALA_TOOLCHAIN     | "${IMPALA_HOME}/toolchain" | Native toolchain directory (for compilers, libraries, etc.) |
-| SKIP_TOOLCHAIN_BOOTSTRAP | "false" | Skips downloading the toolchain any python dependencies if "true" |
-| IMPALA_TOOLCHAIN_SOURCE | "prebuilt" | "prebuilt" downloads native toolchain packages built by native-toolchain. "inline" fetches them from the binary cache or builds them from the recipes in thirdparty/ (see thirdparty/README.md). |
-| IMPALA_TOOLCHAIN_CACHE_URL | "https://${IMPALA_TOOLCHAIN_HOST}/thirdparty-cache" | Inline mode: base URL of the binary cache of toolchain packages (s3://native-toolchain/thirdparty-cache by default). Empty disables the remote cache. |
-| IMPALA_TOOLCHAIN_ALLOW_BUILD | "true" | Inline mode: if "false", packages missing from the binary cache are an error instead of being built. |
+| SKIP_TOOLCHAIN_BOOTSTRAP | "false" | Skips installing the native toolchain packages if "true" |
+| IMPALA_TOOLCHAIN_CACHE_URL | "https://${IMPALA_TOOLCHAIN_HOST}/thirdparty-cache" | Base URL of the binary cache of native toolchain packages (s3://native-toolchain/thirdparty-cache by default). Packages missing from it are built from the recipes in thirdparty/ (see thirdparty/README.md). Empty disables the remote cache. |
+| IMPALA_TOOLCHAIN_ALLOW_BUILD | "true" | If "false", toolchain packages missing from the binary cache are an error instead of being built. |
 | CDP_BUILD_NUMBER | | Identifier to indicate the CDP build number
 | CDP_COMPONENTS_HOME | "${IMPALA_HOME}/toolchain/cdp_components-${CDP_BUILD_NUMBER}" | Location of the CDP components within the toolchain. |
 | CDH_MAJOR_VERSION | "7" | Identifier used to uniqueify paths for potentially incompatible component builds. |

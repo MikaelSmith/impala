@@ -54,6 +54,8 @@ USER impala
 WORKDIR /opt/impala
 COPY --chown=impala data-load-entrypoint.sh /data-load-entrypoint.sh
 COPY --chown=impala *.sql /opt/impala/sql/
+# The TPC-DS data generator from the native toolchain (see thirdparty/README.md).
+COPY --chown=impala tpc-ds /opt/impala/tpc-ds
 
 USER impala
 

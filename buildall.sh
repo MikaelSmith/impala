@@ -427,34 +427,14 @@ bootstrap_dependencies() {
 
   # Populate necessary thirdparty components unless it's set to be skipped.
   if [[ "${SKIP_TOOLCHAIN_BOOTSTRAP}" = true ]]; then
-    if ! [ -z "${NATIVE_TOOLCHAIN_HOME-}" ]; then
-      if ! [ -d "${NATIVE_TOOLCHAIN_HOME}" ]; then
-        mkdir -p "${NATIVE_TOOLCHAIN_HOME}"
-        pushd "${NATIVE_TOOLCHAIN_HOME}"
-        git init
-        git remote add toolchain "${IMPALA_TOOLCHAIN_REPO}"
-        git fetch toolchain "${IMPALA_TOOLCHAIN_BRANCH}"
-        # Specifying a branch avoids a large message from git about detached HEADs.
-        git checkout "${IMPALA_TOOLCHAIN_COMMIT_HASH}" -b "${IMPALA_TOOLCHAIN_BRANCH}"
-      else
-        pushd "${NATIVE_TOOLCHAIN_HOME}"
-      fi
-      echo "WARNING: NATIVE_TOOLCHAIN_HOME is deprecated. Set" \
-          "IMPALA_TOOLCHAIN_SOURCE=inline to build the toolchain from thirdparty/" \
-          "instead (see thirdparty/README.md)."
-      echo "Begin building toolchain, may need several hours, please be patient...."
-      ./buildall.sh
-      popd
-    else
-      echo "SKIP_TOOLCHAIN_BOOTSTRAP is true, skipping toolchain bootstrap."
-    fi
+    echo "SKIP_TOOLCHAIN_BOOTSTRAP is true, skipping toolchain bootstrap."
     if [[ "${DOWNLOAD_CDH_COMPONENTS}" = true ]] || \
       [[ "${DOWNLOAD_APACHE_COMPONENTS}" = true ]]; then
       echo ">>> Downloading and extracting cdh or apache components."
       "$IMPALA_HOME/bin/bootstrap_toolchain.py"
     fi
   else
-    echo ">>> Downloading and extracting toolchain dependencies."
+    echo ">>> Fetching or building toolchain dependencies (see thirdparty/README.md)."
     "$IMPALA_HOME/bin/bootstrap_toolchain.py"
     echo "Toolchain bootstrap complete."
   fi

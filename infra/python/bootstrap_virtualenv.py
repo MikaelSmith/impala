@@ -44,7 +44,7 @@ try:
   from urllib.request import pathname2url
 except ImportError:
   from urllib import pathname2url
-from bootstrap_toolchain import ToolchainPackage, ensure_toolchain_package
+from bootstrap_toolchain import ensure_toolchain_package, toolchain_package_dir
 
 LOG = logging.getLogger(os.path.splitext(os.path.basename(__file__))[0])
 
@@ -221,7 +221,7 @@ def download_toolchain_python():
         "$IMPALA_TOOLCHAIN_PACKAGES_HOME is set.")
 
   if os.environ.get(SKIP_TOOLCHAIN_BOOTSTRAP) == 'true':
-    pkg_directory = ToolchainPackage("python").pkg_directory()
+    pkg_directory = toolchain_package_dir("python")
   else:
     pkg_directory = ensure_toolchain_package("python")
   python_cmd = os.path.join(pkg_directory, "bin/python3")

@@ -19,7 +19,6 @@
 
 import os
 import platform as py_platform
-import sys
 
 from tp import manifest
 
@@ -50,26 +49,39 @@ def _read_os_release(path="/etc/os-release"):
   return values
 
 
+# Maps <ID><major VERSION_ID> from /etc/os-release to the OS label of the supported
+# platforms. Hosts with the same label share binary cache artifacts. The labels are the
+# ones the prebuilt native-toolchain packages used; they are part of every cache key and
+# path, so changing them invalidates the cache. See https://github.com/chef/os_release
+# for a database of /etc/os-release files.
+OS_LABELS = {
+  "rhel8": "ec2-package-rocky-8",
+  "centos8": "ec2-package-rocky-8",
+  "rocky8": "ec2-package-rocky-8",
+  "almalinux8": "ec2-package-rocky-8",
+  "rhel9": "ec2-package-rocky-9",
+  "rocky9": "ec2-package-rocky-9",
+  "almalinux9": "ec2-package-rocky-9",
+  "rhel10": "ec2-package-rocky-10",
+  "rocky10": "ec2-package-rocky-10",
+  "almalinux10": "ec2-package-rocky-10",
+  "sles15": "ec2-package-sles-15",
+  "sles16": "ec2-package-sles-16",
+  "ubuntu20": "ec2-package-ubuntu-20-04",
+  "ubuntu22": "ec2-package-ubuntu-22-04",
+  "ubuntu24": "ec2-package-ubuntu-24-04",
+}
+
+
 def detect_platform():
-  """Detects the platform. The OS label matches the labels used for prebuilt toolchain
-  packages (OS_MAPPING in bin/bootstrap_toolchain.py). For OSes without such a label,
-  a label is derived from /etc/os-release; packages for those can only be built
+  """Detects the platform. For OSes without an entry in OS_LABELS, a label is derived
+  from /etc/os-release; the binary cache has no packages for those, so they are built
   locally."""
   os_release = _read_os_release()
   os_id = os_release.get("ID", "unknown").lower()
   major = os_release.get("VERSION_ID", "0").split(".")[0]
   release = "{0}{1}".format(os_id, major)
-  label = None
-  bin_dir = os.path.join(os.environ.get("IMPALA_HOME", ""), "bin")
-  if os.path.isfile(os.path.join(bin_dir, "bootstrap_toolchain.py")):
-    if bin_dir not in sys.path:
-      sys.path.insert(0, bin_dir)
-    import bootstrap_toolchain
-    for mapping in bootstrap_toolchain.OS_MAPPING:
-      if mapping.release == release:
-        label = mapping.toolchain
-  if label is None:
-    label = "{0}-{1}".format(os_id, major)
+  label = OS_LABELS.get(release, "{0}-{1}".format(os_id, major))
   try:
     libc = os.confstr("CS_GNU_LIBC_VERSION")
   except (ValueError, OSError):

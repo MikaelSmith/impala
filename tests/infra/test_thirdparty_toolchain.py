@@ -23,6 +23,7 @@ from __future__ import absolute_import
 import importlib.util
 import io
 import os
+import re
 import shutil
 import sys
 import tarfile
@@ -88,15 +89,29 @@ class TestThirdpartyToolchain(BaseTestSuite):
     for name in os.listdir(os.path.join(THIRDPARTY_DIR, "source")):
       assert name in manifest.RECIPES, name
 
-  def test_default_packages_match_bootstrap(self):
-    """Every package bootstrap_toolchain.py downloads must be buildable inline."""
+  def test_default_packages_cover_cmake_deps(self):
+    """Every dependency root the CMake build looks for in IMPALA_TOOLCHAIN_PACKAGES_HOME
+    (set_dep_root() in the top-level CMakeLists.txt) is an installed package."""
     for name in manifest.DEFAULT_PACKAGES:
-      assert name in manifest.RECIPES
-    # Spot-check package names used in bin/bootstrap_toolchain.py.
-    with open(os.path.join(os.environ["IMPALA_HOME"], "bin/bootstrap_toolchain.py")) as f:
-      bootstrap = f.read()
-    for name in manifest.DEFAULT_PACKAGES:
-      assert '"{0}'.format(name) in bootstrap, name
+      assert name in manifest.RECIPES, name
+    with open(os.path.join(os.environ["IMPALA_HOME"], "CMakeLists.txt")) as f:
+      cmake = f.read()
+    roots = re.findall(r"^set_dep_root(?:_for_target)?\((\w+)", cmake, re.MULTILINE)
+    assert len(roots) > 30, roots
+    for root in roots:
+      name = root.lower().replace("_", "-")
+      assert name in manifest.DEFAULT_PACKAGES, root
+
+  def test_toolchain_package_dir(self):
+    bin_dir = os.path.join(os.environ["IMPALA_HOME"], "bin")
+    sys.path.insert(0, bin_dir)
+    try:
+      import bootstrap_toolchain
+    finally:
+      sys.path.remove(bin_dir)
+    assert bootstrap_toolchain.toolchain_package_dir("python") == os.path.join(
+        os.environ["IMPALA_TOOLCHAIN_PACKAGES_HOME"],
+        "python-" + os.environ["IMPALA_PYTHON_VERSION"])
 
   def test_versions_are_configured(self):
     for name in manifest.DEFAULT_PACKAGES + ["kudu"]:
@@ -507,7 +522,7 @@ class TestThirdpartyToolchain(BaseTestSuite):
     assert env["IMPALA_HOME"] == "/impala"
     assert env["IMPALA_TOOLCHAIN"] == "/toolchain"
     assert env["IMPALA_TOOLCHAIN_PACKAGES_HOME"] == \
-        "/toolchain/toolchain-packages-gcc15.3.0-inline"
+        "/toolchain/toolchain-packages-gcc15.3.0"
     assert env["IMPALA_TOOLCHAIN_CACHE_UPLOAD"] == "false"
 
   def test_upload_cache_selects_listed_artifacts(self, tmpdir):

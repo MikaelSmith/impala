@@ -30,13 +30,6 @@ if [[ $# -eq 0 ]]; then
   exit 1
 elif [[ "$1" = "load_tpcds" ]]; then
   echo "Loading TPC-DS data"
-  IMPALA_TOOLCHAIN_BASE=https://native-toolchain.s3.amazonaws.com/build/7-f2ddef91e9/
-  TPCDS_VERSION=2.1.0
-  TPCDS_TARBALL=tpc-ds-${TPCDS_VERSION}-gcc-4.9.2-ec2-package-ubuntu-18-04.tar.gz
-  TPCDS_URL=${IMPALA_TOOLCHAIN_BASE}tpc-ds/${TPCDS_VERSION}-gcc-4.9.2/${TPCDS_TARBALL}
-
-  curl ${TPCDS_URL} --output tpcds.tar.gz
-  tar xzf tpcds.tar.gz
 
   # The base directory for Hive external tables, in a mounted volume.
   WAREHOUSE_EXTERNAL_DIR=/user/hive/warehouse/external
@@ -47,7 +40,7 @@ elif [[ "$1" = "load_tpcds" ]]; then
   if ! stat ${TPCDS_RAW_DIR}/generated; then
     SCALE_FACTOR=1
     # Generate the data. This creates one .dat file for each table.
-    ./tpc-ds-${TPCDS_VERSION}/bin/dsdgen -force -verbose -scale ${SCALE_FACTOR}
+    /opt/impala/tpc-ds/bin/dsdgen -force -verbose -scale ${SCALE_FACTOR}
 
     # Move the tables into the warehouse, one per subdirectory
     for FILE in *.dat; do
